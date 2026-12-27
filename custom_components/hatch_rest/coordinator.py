@@ -72,8 +72,13 @@ class HatchBabyRestUpdateCoordinator(DataUpdateCoordinator):
                 _LOGGER.debug("Using cached data due to _async_update_data failure")
                 return self._last_data
             raise UpdateFailed(f"Device update failed: {e}") from e
-        else:
-            return self.get_current_data()
+
+        # refresh_data logs connection errors rather than raising them, so a
+        # device that has never been read still has no state. Fail here so that
+        # Home Assistant retries setup.
+        if self.hatch_rest_device.power is None:
+            raise UpdateFailed("No data received from Hatch Rest")
+        return self.get_current_data()
 
 
 class HatchBabyRestEntity(CoordinatorEntity[HatchBabyRestUpdateCoordinator]):

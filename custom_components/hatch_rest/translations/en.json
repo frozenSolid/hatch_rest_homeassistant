@@ -1,0 +1,23 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Choose a Hatch Rest to add. Connecting can take a minute or more.",
+        "data": {
+          "address": "Device"
+        }
+      },
+      "bluetooth_confirm": {
+        "description": "Do you want to set up {name}?"
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not connect to this Hatch Rest. Close the Hatch app on nearby phones, move the Bluetooth adapter or proxy closer, and try again."
+    },
+    "abort": {
+      "already_configured": "This Hatch Rest is already set up.",
+      "no_devices_found": "No Hatch Rest devices were found nearby.",
+      "unknown": "Could not connect to this Hatch Rest."
+    }
+  }
+}

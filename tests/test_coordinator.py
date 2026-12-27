@@ -103,6 +103,21 @@ class TestHatchBabyRestUpdateCoordinator:
         with pytest.raises(UpdateFailed, match="Device update failed"):
             await coordinator._async_update_data()
 
+    @pytest.mark.asyncio
+    async def test_async_update_data_nothing_received(
+        self, hass: HomeAssistant, mock_hatch_api: AsyncMock
+    ):
+        """Test update fails when the device has never been read."""
+        coordinator = HatchBabyRestUpdateCoordinator(
+            hass,
+            unique_id="aabbccddeeff",
+            hatch_rest_device=mock_hatch_api,
+        )
+        mock_hatch_api.power = None
+
+        with pytest.raises(UpdateFailed, match="No data received"):
+            await coordinator._async_update_data()
+
 
 class TestHatchBabyRestEntity:
     """Tests for HatchBabyRestEntity."""
