@@ -1,5 +1,6 @@
 """Tests for Hatch Rest coordinator."""
 
+from dataclasses import asdict, is_dataclass
 from datetime import timedelta
 from unittest.mock import AsyncMock
 
@@ -134,6 +135,9 @@ class TestHatchBabyRestEntity:
         entity = HatchBabyRestEntity(mock_coordinator)
 
         device_info = entity.device_info
+        # DeviceInfo is a dataclass in newer Home Assistant versions, a dict before
+        if is_dataclass(device_info):
+            device_info = asdict(device_info)
 
         assert device_info["manufacturer"] == "Hatch"
         assert device_info["model"] == "Rest"

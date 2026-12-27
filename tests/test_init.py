@@ -1,12 +1,14 @@
 """Tests for Hatch Rest integration setup."""
 
+from collections.abc import Generator
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_ADDRESS
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.const import CONF_ADDRESS, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.hatch_rest import (
     PLATFORMS,
@@ -28,6 +30,7 @@ class TestAsyncSetupEntry:
         entry.unique_id = "aabbccddeeff"
         entry.data = {CONF_ADDRESS: "AA:BB:CC:DD:EE:FF"}
         entry.runtime_data = None
+        entry.state = ConfigEntryState.SETUP_IN_PROGRESS
         return entry
 
     @pytest.mark.asyncio
@@ -148,3 +151,66 @@ class TestOptionsUpdateListener:
             await options_update_listener(hass, mock_entry)
 
         mock_reload.assert_called_once_with("test_entry")
+
+
+class TestSetupThroughHomeAssistant:
+    """Tests that set the entry up the way Home Assistant does."""
+
+    @pytest.fixture
+    def mock_api(self, hass: HomeAssistant) -> Generator[MagicMock]:
+        """Mock Bluetooth, returning the mocked API."""
+        for component in ("bluetooth", "bluetooth_adapters"):
+            hass.config.components.add(component)
+        api = MagicMock()
+        api.address = "AA:BB:CC:DD:EE:FF"
+        api.name = "Hatch Rest"
+        api.brightness = 100
+        api.color = (255, 255, 255)
+        api.power = True
+        api.sound = PyHatchBabyRestSound.none
+        api.volume = 50
+        api.refresh_data = AsyncMock()
+        with (
+            patch(
+                "custom_components.hatch_rest.bluetooth.async_ble_device_from_address",
+                return_value=MagicMock(),
+            ),
+            patch(
+                "custom_components.hatch_rest.PyHatchBabyRestAsync", return_value=api
+            ),
+            patch("custom_components.hatch_rest.PLATFORMS", [Platform.SWITCH]),
+        ):
+            yield api
+
+    async def test_loads(
+        self,
+        hass: HomeAssistant,
+        mock_api: MagicMock,
+        mock_config_entry: MockConfigEntry,
+    ):
+        """Test the entry loads and its state is available."""
+        mock_config_entry.add_to_hass(hass)
+        await hass.config_entries.async_setup(mock_config_entry.entry_id)
+        await hass.async_block_till_done()
+
+        assert mock_config_entry.state is ConfigEntryState.LOADED
+        assert mock_config_entry.runtime_data.config_entry is mock_config_entry
+        assert [state.state for state in hass.states.async_all("switch")] == ["on"]
+
+        assert await hass.config_entries.async_unload(mock_config_entry.entry_id)
+
+    async def test_retries_when_nothing_received(
+        self,
+        hass: HomeAssistant,
+        mock_api: MagicMock,
+        mock_config_entry: MockConfigEntry,
+    ):
+        """Test setup is retried when the device can't be read."""
+        mock_api.power = None
+        mock_config_entry.add_to_hass(hass)
+        await hass.config_entries.async_setup(mock_config_entry.entry_id)
+        await hass.async_block_till_done()
+
+        assert mock_config_entry.state is ConfigEntryState.SETUP_RETRY
+
+        assert await hass.config_entries.async_unload(mock_config_entry.entry_id)

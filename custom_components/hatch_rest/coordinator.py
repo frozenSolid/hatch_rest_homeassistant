@@ -3,6 +3,7 @@
 from datetime import timedelta
 import logging
 
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.entity import DeviceInfo
@@ -26,11 +27,13 @@ class HatchBabyRestUpdateCoordinator(DataUpdateCoordinator):
         hass: HomeAssistant,
         unique_id: str | None,
         hatch_rest_device: PyHatchBabyRestAsync,
+        config_entry: ConfigEntry | None = None,
     ) -> None:
         """Initialize the coordinator."""
         super().__init__(
             hass,
             _LOGGER,
+            config_entry=config_entry,
             name=DOMAIN,
             update_interval=timedelta(seconds=60),
         )
